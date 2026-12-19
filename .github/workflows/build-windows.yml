@@ -1,0 +1,45 @@
+name: Build Al-Meqdad Accounting Windows EXE
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project ZIP
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -Filter "*.zip" | Select-Object -First 1
+          Write-Host "Extracting: $($zip.Name)"
+          Expand-Archive -Path $zip.FullName -DestinationPath _src -Force
+          Copy-Item -Path _src/AlMeqdad_Accounting/* -Destination . -Recurse -Force
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run accounting unit tests
+        run: python tests/test_almeqdad.py
+
+      - name: Build Windows EXE (no black console)
+        run: pyinstaller --noconfirm --clean almeqdad.spec
+
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AlMeqdadAccounting-Windows-EXE
+          path: dist/AlMeqdadAccounting/
+          if-no-files-found: error
